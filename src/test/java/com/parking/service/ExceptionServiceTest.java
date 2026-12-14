@@ -170,4 +170,81 @@ class ExceptionServiceTest {
                 // 預期：交易失敗不該留下任何繳費紀錄（目前會紅燈，因為 paymentRepository 已經存進去了！）
                 assertTrue(paymentRepository.findByTicketId(ticket.getTicketId()).isEmpty());
         }
+
+        @Test
+        void settleLostTicketWithElectronicMethodAndNegativeTenderedBranches() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                LocalDateTime settleTime = LocalDateTime.of(2026, 12, 11, 10, 0);
+                Ticket ticket = entryService.enter("ELC-1001", VehicleType.CAR, entry);
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> exceptionService.settleLostTicket(
+                                                "ELC-1001", PaymentMethod.ELECTRONIC, -1, settleTime));
+
+                PaymentRecord record = exceptionService.settleLostTicket(
+                                "ELC-1001", PaymentMethod.ELECTRONIC, 0, settleTime);
+
+                assertEquals(540, record.getAmountDue());
+                assertEquals(540, record.getAmountPaid());
+                assertEquals(0, record.getChangeAmount());
+                assertEquals(TicketStatus.EXITED, ticket.getStatus());
+        }
+
+        @Test
+        void settleLostTicketRollsBackWhenPaymentSaveFailsAndWhenTicketSaveFails() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                LocalDateTime settleTime = LocalDateTime.of(2026, 12, 11, 10, 0);
+                Ticket ticket = entryService.enter("RBK-1001", VehicleType.CAR, entry);
+
+                PaymentRepository failingPaymentRepo = new PaymentRepository() {
+                        @Override
+                        public void save(PaymentRecord record) {
+                                throw new IllegalStateException("payment storage failure");
+                        }
+                };
+                ExceptionService failingPaymentService = new ExceptionService(
+                                ticketRepository, failingPaymentRepo, blacklistRepository, spotService, billingService);
+
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> failingPaymentService.settleLostTicket(
+                                                "RBK-1001", PaymentMethod.CASH, 600, settleTime));
+                assertEquals(TicketStatus.PARKED, ticket.getStatus());
+
+                TicketRepository failingTicketRepo = new TicketRepository() {
+                        @Override
+                        public java.util.Optional<Ticket> findByLicensePlateAndStatus(
+                                        String licensePlate, TicketStatus status) {
+                                return ticketRepository.findByLicensePlateAndStatus(licensePlate, status);
+                        }
+
+                        @Override
+                        public void save(Ticket t) {
+                                throw new IllegalStateException("ticket storage failure");
+                        }
+                };
+                ExceptionService failingTicketService = new ExceptionService(
+                                failingTicketRepo, paymentRepository, blacklistRepository, spotService, billingService);
+
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> failingTicketService.settleLostTicket(
+                                                "RBK-1001", PaymentMethod.CASH, 600, settleTime));
+                assertEquals(TicketStatus.PARKED, ticket.getStatus());
+        }
+
+        @Test
+        void blacklistChecksHandleNullAndBlankPlates() {
+                assertFalse(exceptionService.isBlacklisted(null));
+                assertFalse(exceptionService.isBlacklisted("   "));
+                assertEquals(0, exceptionService.getUnpaidAmount(null));
+                assertEquals(0, exceptionService.getUnpaidAmount("   "));
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> exceptionService.addToBlacklist(null, 100));
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> exceptionService.addToBlacklist("   ", 100));
+        }
 }

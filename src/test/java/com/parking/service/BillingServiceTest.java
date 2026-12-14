@@ -135,4 +135,12 @@ class BillingServiceTest {
                 NullPointerException.class,
                 () -> billingService.calculateTotalFee(ticket, null));
     }
+
+    @Test
+    void calculateParkingFeeRoundsUpSubSecondDurationPastBillingUnit() {
+        LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0, 0, 0);
+        LocalDateTime exit = LocalDateTime.of(2026, 12, 11, 9, 30, 0, 1);
+
+        assertEquals(40, billingService.calculateParkingFee(VehicleType.CAR, entry, exit));
+    }
 }

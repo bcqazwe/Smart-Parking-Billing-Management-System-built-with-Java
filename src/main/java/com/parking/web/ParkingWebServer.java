@@ -6,6 +6,7 @@ import com.parking.model.PaymentMethod;
 import com.parking.model.PaymentRecord;
 import com.parking.model.SpotType;
 import com.parking.model.Ticket;
+import com.parking.model.TicketStatus;
 import com.parking.model.VehicleType;
 import com.parking.repository.BlacklistRepository;
 import com.parking.repository.MemberRepository;
@@ -33,6 +34,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
@@ -97,6 +99,7 @@ public class ParkingWebServer {
         server.createContext("/api/billing/quote", this::handleBillingQuote);
         server.createContext("/api/payment", this::handlePayment);
         server.createContext("/api/exit", this::handleExit);
+        server.createContext("/api/lost/quote", this::handleLostQuote);
         server.createContext("/api/lost", this::handleLostTicket);
         server.createContext("/api/blacklist", this::handleBlacklist);
         server.createContext("/api/blacklist/add", this::handleBlacklistAdd);
@@ -342,10 +345,34 @@ public class ParkingWebServer {
         }
     }
 
+    private void handleLostQuote(HttpExchange exchange) throws IOException {
+        try {
+            Map<String, String> params = parseBodyParams(exchange);
+            String plate = params.get("licensePlate");
+            Ticket ticket = applyLostTicketChargingInputs(plate, params);
+            LocalDateTime settleTime = parseDateTimeOrNow(params.get("settlementTime"));
+            int totalDue = exceptionService.calculateLostTicketFee(plate, settleTime);
+            int usageFee = totalDue - ExceptionService.LOST_TICKET_PENALTY;
+            String json =
+                    String.format(
+                            "{\"ticketId\":%s,\"licensePlate\":%s,\"usageFee\":%d,"
+                                    + "\"penaltyAmount\":%d,\"totalDue\":%d}",
+                            jsonStr(ticket != null ? ticket.getTicketId() : ""),
+                            jsonStr(ticket != null ? ticket.getLicensePlate() : plate),
+                            usageFee,
+                            ExceptionService.LOST_TICKET_PENALTY,
+                            totalDue);
+            sendJson(exchange, 200, json);
+        } catch (Exception ex) {
+            sendJson(exchange, 400, errorJson(ex.getMessage()));
+        }
+    }
+
     private void handleLostTicket(HttpExchange exchange) throws IOException {
         try {
             Map<String, String> params = parseBodyParams(exchange);
             String plate = params.get("licensePlate");
+            applyLostTicketChargingInputs(plate, params);
             PaymentMethod method = PaymentMethod.valueOf(params.get("paymentMethod"));
             int tendered = Integer.parseInt(params.getOrDefault("amountTendered", "0"));
             LocalDateTime settleTime = parseDateTimeOrNow(params.get("settlementTime"));
@@ -355,6 +382,29 @@ public class ParkingWebServer {
         } catch (Exception ex) {
             sendJson(exchange, 400, errorJson(ex.getMessage()));
         }
+    }
+
+    private Ticket applyLostTicketChargingInputs(String plate, Map<String, String> params) {
+        double kwh = Double.parseDouble(params.getOrDefault("chargingKwh", "0"));
+        int overtimeMins =
+                Integer.parseInt(params.getOrDefault("chargingOvertimeMinutes", "0"));
+        if (plate == null || plate.isBlank()) {
+            return null;
+        }
+        String normalizedPlate = plate.trim().toUpperCase(Locale.ROOT);
+        Ticket ticket =
+                ticketRepository
+                        .findByLicensePlateAndStatus(normalizedPlate, TicketStatus.LOST)
+                        .or(
+                                () ->
+                                        ticketRepository.findByLicensePlateAndStatus(
+                                                normalizedPlate, TicketStatus.PARKED))
+                        .orElse(null);
+        if (ticket != null) {
+            ticket.setChargingKwh(kwh);
+            ticket.setChargingOvertimeMinutes(overtimeMins);
+        }
+        return ticket;
     }
 
     private void handleBlacklist(HttpExchange exchange) throws IOException {

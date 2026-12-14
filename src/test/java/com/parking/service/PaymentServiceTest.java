@@ -247,4 +247,103 @@ class PaymentServiceTest {
                 assertEquals(0, record.getAmountDue());
                 assertEquals(TicketStatus.PAID, ticket.getStatus());
         }
+
+        @Test
+        void calculateAmountDueRejectsTimeBeforeEntryAndIncludesElectricChargingFee() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                spotService.registerSpot(new ParkingSpot("EV-01", SpotType.EV_CHARGING));
+                ParkingSpot evSpot = spotService.allocateSpot(VehicleType.ELECTRIC_CAR);
+                Ticket evTicket = new Ticket("T-EV", "EV-1001", VehicleType.ELECTRIC_CAR, evSpot.getSpotId(), entry);
+                evTicket.setChargingKwh(10.0);
+                evTicket.setChargingOvertimeMinutes(0);
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> paymentService.calculateAmountDue(evTicket, entry.minusMinutes(1), false, 0));
+
+                // 1 hour ELECTRIC_CAR parking (50) + 10 kWh * 10 (100) = 150
+                int due = paymentService.calculateAmountDue(evTicket, entry.plusHours(1), false, 0);
+                assertEquals(150, due);
+        }
+
+        @Test
+        void overstayValidationRejectsPaymentBeforePaidTimeOrOverstayTime() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                LocalDateTime paidTime = LocalDateTime.of(2026, 12, 11, 10, 0);
+                LocalDateTime overstayTime = LocalDateTime.of(2026, 12, 11, 10, 20);
+                Ticket ticket = createParkedTicket("T-OVS", "OVS-1001", entry);
+                ticket.setStatus(TicketStatus.OVERSTAY);
+                ticket.setPaidTime(paidTime);
+                ticket.setOverstayTime(overstayTime);
+                ticket.setPaidAmount(40);
+                ticketRepository.save(ticket);
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> paymentService.pay("T-OVS", PaymentMethod.CASH, 100, paidTime.minusMinutes(1)));
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> paymentService.pay("T-OVS", PaymentMethod.CASH, 100, overstayTime.minusMinutes(1)));
+
+                // Also test OVERSTAY when paidTime and overstayTime are null
+                ticket.setPaidTime(null);
+                ticket.setOverstayTime(null);
+                PaymentRecord record = paymentService.pay("T-OVS", PaymentMethod.CASH, 100, overstayTime.plusMinutes(10));
+                assertEquals(TicketStatus.PAID, ticket.getStatus());
+                assertTrue(record.getAmountDue() >= 0);
+        }
+
+        @Test
+        void payRollsBackTicketWhenSaveFails() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                LocalDateTime payTime = LocalDateTime.of(2026, 12, 11, 10, 0);
+                Ticket ticket = createParkedTicket("T-RBK", "RBK-2001", entry);
+
+                PaymentRepository failingPaymentRepo = new PaymentRepository() {
+                        @Override
+                        public void save(PaymentRecord record) {
+                                throw new IllegalStateException("payment save failed");
+                        }
+                };
+                PaymentService failingPaymentService = new PaymentService(
+                                ticketRepository, failingPaymentRepo, spotService, billingService, discountService);
+
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> failingPaymentService.pay("T-RBK", PaymentMethod.CASH, 100, payTime));
+                assertEquals(TicketStatus.PARKED, ticket.getStatus());
+                assertEquals(0, ticket.getPaidAmount());
+
+                TicketRepository failingTicketRepo = new TicketRepository() {
+                        @Override
+                        public java.util.Optional<Ticket> findById(String ticketId) {
+                                return ticketRepository.findById(ticketId);
+                        }
+
+                        @Override
+                        public void save(Ticket t) {
+                                throw new IllegalStateException("ticket save failed");
+                        }
+                };
+                PaymentService failingTicketService = new PaymentService(
+                                failingTicketRepo, paymentRepository, spotService, billingService, discountService);
+
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> failingTicketService.pay("T-RBK", PaymentMethod.CASH, 100, payTime));
+                assertEquals(TicketStatus.PARKED, ticket.getStatus());
+        }
+
+        @Test
+        void processExitRejectsPaidTicketWithoutPaidTime() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                Ticket ticket = createParkedTicket("T-NPT", "NPT-1001", entry);
+                ticket.setStatus(TicketStatus.PAID);
+                ticket.setPaidTime(null);
+                ticketRepository.save(ticket);
+
+                assertThrows(
+                                IllegalStateException.class,
+                                () -> paymentService.processExit("T-NPT", entry.plusMinutes(10)));
+        }
 }

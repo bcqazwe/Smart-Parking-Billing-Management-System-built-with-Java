@@ -180,4 +180,26 @@ class DiscountServiceTest {
                                 () -> discountService.calculatePayableParkingFee(
                                                 "NON-0001", entry, exit, 120, false, 0, 40));
         }
+
+        @Test
+        void isActiveMemberReturnsFalseForBlankPlate() {
+                assertFalse(discountService.isActiveMember("   ", LocalDate.of(2026, 12, 15)));
+        }
+
+        @Test
+        void isEarlyBirdEligibleReturnsFalseOnWeekends() {
+                assertFalse(discountService.isEarlyBirdEligible(LocalDateTime.of(2026, 12, 12, 7, 30)));
+                assertFalse(discountService.isEarlyBirdEligible(LocalDateTime.of(2026, 12, 13, 7, 30)));
+        }
+
+        @Test
+        void evaluateBestDiscountReturnsZeroWhenParkingFeeIsZeroEvenWithDisabledDiscount() {
+                LocalDateTime entry = LocalDateTime.of(2026, 12, 11, 9, 0);
+                LocalDateTime exit = LocalDateTime.of(2026, 12, 11, 9, 10);
+
+                int payable = discountService.calculatePayableParkingFee(
+                                "NON-0001", entry, exit, 0, true, 0, 40);
+
+                assertEquals(0, payable);
+        }
 }

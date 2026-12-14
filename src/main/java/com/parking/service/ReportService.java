@@ -67,7 +67,7 @@ public class ReportService {
             return 0.0;
         }
         int occupied = spotService.getOccupiedCount(spotType);
-        return (occupied * 100.0) / totalNonMaintenance;
+        return occupied * 100.0 / totalNonMaintenance;
     }
 
     /**
@@ -94,7 +94,7 @@ public class ReportService {
         if (totalNonMaintenance == 0) {
             return 0.0;
         }
-        return (totalOccupied * 100.0) / totalNonMaintenance;
+        return totalOccupied * 100.0 / totalNonMaintenance;
     }
 
     private <E extends Enum<E>> Map<E, Integer> initializeEnumMap(Class<E> enumClass) {
