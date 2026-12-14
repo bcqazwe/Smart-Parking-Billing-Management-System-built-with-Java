@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -32,8 +33,12 @@ public class DiscountService {
     public boolean isActiveMember(String licensePlate, LocalDate checkoutDate) {
         Objects.requireNonNull(licensePlate, "licensePlate must not be null");
         Objects.requireNonNull(checkoutDate, "checkoutDate must not be null");
+        String normalizedPlate = normalizeLicensePlate(licensePlate);
+        if (normalizedPlate.isEmpty()) {
+            return false;
+        }
         return memberRepository
-                .findByLicensePlate(licensePlate)
+                .findByLicensePlate(normalizedPlate)
                 .map(membership -> membership.isActiveOn(checkoutDate))
                 .orElse(false);
     }
@@ -159,6 +164,9 @@ public class DiscountService {
         Objects.requireNonNull(licensePlate, "licensePlate must not be null");
         Objects.requireNonNull(entryTime, "entryTime must not be null");
         Objects.requireNonNull(exitTime, "exitTime must not be null");
+        if (exitTime.isBefore(entryTime)) {
+            throw new IllegalArgumentException("Exit time cannot be before entry time");
+        }
         validateNonNegative(parkingFee, "parkingFee");
         validateNonNegative(receiptDeductionHours, "receiptDeductionHours");
         validateNonNegative(hourlyRate, "hourlyRate");
@@ -195,6 +203,10 @@ public class DiscountService {
     }
 
     private record DiscountEvaluation(String discountName, int payableFee) {}
+
+    private String normalizeLicensePlate(String licensePlate) {
+        return licensePlate.trim().toUpperCase(Locale.ROOT);
+    }
 
     private int applyPercentDiscount(int fee, int discountPercent) {
         return fee * (100 - discountPercent) / 100;

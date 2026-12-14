@@ -14,6 +14,7 @@ public class Ticket {
     private final LocalDateTime entryTime;
     private TicketStatus status;
     private LocalDateTime paidTime;
+    private LocalDateTime overstayTime;
     private LocalDateTime exitTime;
     private int paidAmount;
     private double chargingKwh;
@@ -67,6 +68,14 @@ public class Ticket {
 
     public void setPaidTime(LocalDateTime paidTime) {
         this.paidTime = paidTime;
+    }
+
+    public LocalDateTime getOverstayTime() {
+        return overstayTime;
+    }
+
+    public void setOverstayTime(LocalDateTime overstayTime) {
+        this.overstayTime = overstayTime;
     }
 
     public LocalDateTime getExitTime() {
