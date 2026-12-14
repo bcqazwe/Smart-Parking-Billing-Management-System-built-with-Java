@@ -49,7 +49,7 @@ class EntryServiceTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"   ", "A-1", "AB1", "ABCDE-12345", "ABC@123", "ABC 123", "-ABC1", "ABC1-", "AB--12"})
+    @ValueSource(strings = { "   ", "A-1", "AB1", "ABCDE-12345", "ABC@123", "ABC 123", "-ABC1", "ABC1-", "AB--12" })
     void enterRejectsInvalidLicensePlates(String invalidPlate) {
         LocalDateTime entryTime = LocalDateTime.of(2026, 12, 11, 9, 0);
         assertThrows(
@@ -59,7 +59,7 @@ class EntryServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"AB12", "abc-1234", " 1234-AB ", "ABCDE12345"})
+    @ValueSource(strings = { "AB12", "abc-1234", " 1234-AB ", "ABCDE12345" })
     void enterAcceptsValidBoundaryLicensePlatesAndNormalizes(String validPlate) {
         LocalDateTime entryTime = LocalDateTime.of(2026, 12, 11, 9, 0);
         Ticket ticket = entryService.enter(validPlate, VehicleType.CAR, entryTime);
@@ -79,10 +79,9 @@ class EntryServiceTest {
         blacklistRepository.add("BAD-999", 500);
         LocalDateTime entryTime = LocalDateTime.of(2026, 12, 11, 9, 0);
 
-        IllegalStateException ex =
-                assertThrows(
-                        IllegalStateException.class,
-                        () -> entryService.enter("bad-999", VehicleType.CAR, entryTime));
+        IllegalStateException ex = assertThrows(
+                IllegalStateException.class,
+                () -> entryService.enter("bad-999", VehicleType.CAR, entryTime));
 
         assertTrue(ex.getMessage().contains("500"));
         assertEquals(2, spotService.getAvailableCount(SpotType.REGULAR));
@@ -122,13 +121,36 @@ class EntryServiceTest {
 
     @Test
     void enterSupportsDefaultClockAndAccessibleSpotAllocation() {
-        Ticket accessibleTicket =
-                entryService.enter("ACC-0001", VehicleType.CAR, LocalDateTime.of(2026, 12, 11, 9, 0), true);
+        Ticket accessibleTicket = entryService.enter("ACC-0001", VehicleType.CAR, LocalDateTime.of(2026, 12, 11, 9, 0),
+                true);
         assertEquals("A-01", accessibleTicket.getSpotId());
         assertEquals(0, spotService.getAvailableCount(SpotType.ACCESSIBLE));
 
         Ticket clockTicket = entryService.enter("MOTO-01", VehicleType.MOTORCYCLE);
         assertEquals(LocalDateTime.of(2026, 12, 11, 9, 0), clockTicket.getEntryTime());
         assertEquals("M-01", clockTicket.getSpotId());
+    }
+
+    // 1. 測試身障車位已滿時的行為（是否拋出例外且不產生孤兒票券）
+    @Test
+    void enterThrowsWhenAccessibleSpotIsFull() {
+        LocalDateTime entryTime = LocalDateTime.of(2026, 12, 11, 9, 0);
+        entryService.enter("ACC-0001", VehicleType.CAR, entryTime, true);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> entryService.enter("ACC-0002", VehicleType.CAR, entryTime.plusMinutes(5), true));
+        assertTrue(ticketRepository.findActiveByLicensePlate("ACC-0002").isEmpty());
+    }
+
+    // 2. 測試黑名單與重複入場的邊界：若同一車牌大小寫混雜且已在場內，是否也能正確攔截
+    @Test
+    void enterRejectsDuplicateActiveEntryWithMixedCaseAndWhitespace() {
+        LocalDateTime entryTime = LocalDateTime.of(2026, 12, 11, 9, 0);
+        entryService.enter("ABC-1234", VehicleType.CAR, entryTime);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> entryService.enter("  abc-1234  ", VehicleType.CAR, entryTime.plusMinutes(5)));
     }
 }

@@ -108,4 +108,13 @@ class SpotServiceTest {
         assertThrows(IllegalStateException.class, () -> spotService.setMaintenance("R-01", true));
         assertThrows(IllegalArgumentException.class, () -> spotService.releaseSpot("UNKNOWN"));
     }
+
+    @Test
+    void releaseMaintenanceSpotThrowsAndKeepsMaintenanceStatus() {
+        spotService.setMaintenance("R-01", true);
+
+        assertThrows(IllegalStateException.class, () -> spotService.releaseSpot("R-01"));
+        assertEquals(1, spotService.getAvailableCount(SpotType.REGULAR));
+        assertEquals(1, spotService.getTotalNonMaintenanceCount(SpotType.REGULAR));
+    }
 }

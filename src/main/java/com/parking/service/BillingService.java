@@ -74,17 +74,21 @@ public class BillingService {
             throw new IllegalArgumentException("Exit time cannot be before entry time");
         }
 
-        long totalMinutes = Duration.between(entryTime, exitTime).toMinutes();
-        if (totalMinutes <= ENTRY_GRACE_MINUTES) {
+        Duration duration = Duration.between(entryTime, exitTime);
+        if (duration.compareTo(Duration.ofMinutes(ENTRY_GRACE_MINUTES)) <= 0) {
             return 0;
         }
 
         Map<LocalDate, Integer> dailyCharges = new LinkedHashMap<>();
-        long totalUnits = (totalMinutes + BILLING_UNIT_MINUTES - 1) / BILLING_UNIT_MINUTES;
+        long totalSeconds = duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
+        long unitSeconds = BILLING_UNIT_MINUTES * 60L;
+        long totalUnits = (totalSeconds + unitSeconds - 1) / unitSeconds;
         for (long unitIndex = 0; unitIndex < totalUnits; unitIndex++) {
             LocalDateTime blockStart = entryTime.plusMinutes(unitIndex * BILLING_UNIT_MINUTES);
+            LocalDateTime rawBlockEnd = blockStart.plusMinutes(BILLING_UNIT_MINUTES);
+            LocalDateTime blockEnd = rawBlockEnd.isAfter(exitTime) ? exitTime : rawBlockEnd;
             LocalDate date = blockStart.toLocalDate();
-            int unitRate = getUnitRate(vehicleType, blockStart);
+            int unitRate = getLowestUnitRateInInterval(vehicleType, blockStart, blockEnd);
             int current = dailyCharges.getOrDefault(date, 0);
             int cap = getDailyCap(vehicleType, isWeekend(date));
             dailyCharges.put(date, Math.min(cap, current + unitRate));
@@ -101,8 +105,8 @@ public class BillingService {
      * 計算電動車充電費與充飽後超時佔用費。
      */
     public int calculateChargingFee(double kwh, int overtimeMinutes) {
-        if (kwh < 0) {
-            throw new IllegalArgumentException("Charging kWh must not be negative");
+        if (!Double.isFinite(kwh) || kwh < 0) {
+            throw new IllegalArgumentException("Charging kWh must be a finite non-negative number");
         }
         if (overtimeMinutes < 0) {
             throw new IllegalArgumentException("Charging overtime minutes must not be negative");
@@ -167,6 +171,16 @@ public class BillingService {
 
     public boolean isDaytime(LocalTime time) {
         return !time.isBefore(DAY_START) && time.isBefore(NIGHT_START);
+    }
+
+    private int getLowestUnitRateInInterval(
+            VehicleType vehicleType, LocalDateTime blockStart, LocalDateTime blockEnd) {
+        int startRate = getUnitRate(vehicleType, blockStart);
+        if (!blockEnd.isAfter(blockStart)) {
+            return startRate;
+        }
+        int endRate = getUnitRate(vehicleType, blockEnd.minusNanos(1));
+        return Math.min(startRate, endRate);
     }
 
     private int selectRate(
