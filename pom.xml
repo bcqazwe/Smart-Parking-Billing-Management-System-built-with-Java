@@ -40,9 +40,10 @@
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.12</version>
                 <configuration>
-                    <!-- 排除純 I/O 的 CLI 介面，專注統計商業邏輯覆蓋率 -->
+                    <!-- 排除純 I/O 的 CLI 與 Web 介面，專注統計商業邏輯覆蓋率 -->
                     <excludes>
                         <exclude>com/parking/cli/**</exclude>
+                        <exclude>com/parking/web/**</exclude>
                     </excludes>
                 </configuration>
                 <executions>

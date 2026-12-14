@@ -23,7 +23,7 @@
 ## 5. 營收報表與 HTML Web 互動介面
 
 - [x] 5.1 實作 `ReportService`（依日期區間、車種、支付方式統計營收與車位使用率計算含除以零防護），並撰寫 JUnit 單元測試驗證報表統計正確通過
-- [ ] 5.2 實作 `com.parking.web.ParkingWebServer`（JDK `HttpServer`）與前端 `index.html` 串接 7 個核心服務，並更新 `pom.xml` JaCoCo 排除 `com/parking/web/**`；啟動本機伺服器於瀏覽器驗證入場、計費、優惠、繳費、遺失補登與報表查詢流程運作正常
+- [x] 5.2 實作 `com.parking.web.ParkingWebServer`（JDK `HttpServer`）與前端 `index.html` 串接 7 個核心服務，並更新 `pom.xml` JaCoCo 排除 `com/parking/web/**`；啟動本機伺服器於瀏覽器驗證入場、計費、優惠、繳費、遺失補登與報表查詢流程運作正常
 
 ## 6. 品質度量、測試設計報告與 Bug & Fix 驗證
 

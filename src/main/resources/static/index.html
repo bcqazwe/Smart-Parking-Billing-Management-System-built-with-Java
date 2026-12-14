@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧停車場收費與營運管理系統</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --subcard: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; color: var(--primary); }
+    .subtitle { color: var(--muted); margin-bottom: 20px; font-size: 0.95rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 1.12rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    label { display: block; margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      width: 100%;
+      padding: 8px 10px;
+      margin-top: 4px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--primary);
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      margin-top: 12px;
+    }
+    button.secondary { background: #475569; color: var(--text); }
+    button.danger { background: var(--danger); color: #fff; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .spot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .spot {
+      padding: 6px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.78rem;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      white-space: pre-line;
+    }
+    .AVAILABLE { background: rgba(34, 197, 94, 0.15); border-color: var(--success); }
+    .OCCUPIED { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); }
+    .MAINTENANCE { background: rgba(245, 158, 11, 0.2); border-color: var(--warning); }
+
+    .result-box {
+      margin-top: 12px;
+      background: var(--subcard);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .result-empty {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .result-error {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .result-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .badge-info { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .badge-success { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.45); }
+    .badge-warning { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .kv-table th, .kv-table td {
+      padding: 6px 4px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+    }
+    .kv-table th {
+      color: var(--muted);
+      font-weight: 500;
+      text-align: left;
+      width: 44%;
+    }
+    .kv-table td {
+      text-align: right;
+      font-weight: 600;
+    }
+    .kv-table tr:last-child th,
+    .kv-table tr:last-child td {
+      border-bottom: none;
+    }
+    .highlight-amount {
+      color: var(--primary);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi-card {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .kpi-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .kpi-value {
+      margin-top: 4px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .sub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .sub-panel {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .sub-panel-title {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    details.raw-json {
+      margin-top: 10px;
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+    }
+    details.raw-json summary {
+      cursor: pointer;
+      font-size: 0.78rem;
+      color: var(--muted);
+      user-select: none;
+    }
+    details.raw-json pre {
+      margin: 8px 0 0;
+      padding: 8px;
+      background: #020617;
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+      max-height: 160px;
+      overflow-y: auto;
+      color: #cbd5e1;
+    }
+
+    table.data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.82rem; }
+    table.data-table th, table.data-table td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>智慧停車場收費與營運管理系統</h1>
+  <div class="subtitle">串接 7 個核心服務（Spot / Entry / Billing / Discount / Payment / Exception / Report）</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. 車位管理看板 (SpotService)</h2>
+      <div>整體使用率：<strong id="overallOccupancy">0.0%</strong>（點擊車位可切換維護狀態）</div>
+      <div class="spot-grid" id="spotGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. 車輛入場領票 (EntryService)</h2>
+      <label>車牌號碼（例：ABC-1234、MEM-1001）</label>
+      <input id="entryPlate" value="ABC-1234" />
+      <div class="row">
+        <div>
+          <label>車種</label>
+          <select id="entryType">
+            <option value="CAR">一般汽車 (CAR)</option>
+            <option value="ELECTRIC_CAR">電動車 (ELECTRIC_CAR)</option>
+            <option value="MOTORCYCLE">機車 (MOTORCYCLE)</option>
+          </select>
+        </div>
+        <div>
+          <label>身障優先車位</label>
+          <select id="entryAccessible">
+            <option value="false">否</option>
+            <option value="true">是</option>
+          </select>
+        </div>
+      </div>
+      <label>入場時間 (ISO，空白則取現在)</label>
+      <input id="entryTime" placeholder="2026-12-14T09:00" />
+      <button onclick="enterVehicle()">核發票券入場</button>
+      <div class="result-box" id="entryResult">
+        <div class="result-empty">尚未操作</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. 計費試算、優惠與繳費離場 (Billing / Discount / Payment)</h2>
+      <label>票券編號</label>
+      <input id="payTicketId" placeholder="T-0001" />
+      <div class="row">
+        <div>
+          <label>充電度數 (kWh)</label>
+          <input id="payKwh" type="number" value="0" />
+        </div>
+        <div>
+          <label>充電超時(分)</label>
+          <input id="payOvertime" type="number" value="0" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>身障優惠</label>
+          <select id="payDisabled">
+            <option value="false">無</option>
+            <option value="true">身障半價</option>
+          </select>
+        </div>
+        <div>
+          <label>商場消費金額</label>
+          <input id="payReceipt" type="number" value="0" />
+        </div>
+      </div>
+      <label>結帳／離場時間 (ISO，空白則取現在)</label>
+      <input id="payTime" placeholder="2026-12-14T11:00" />
+      <div class="row">
+        <div>
+          <label>支付方式</label>
+          <select id="payMethod">
+            <option value="CASH">現金 (CASH)</option>
+            <option value="ELECTRONIC">電子支付 (ELECTRONIC)</option>
+          </select>
+        </div>
+        <div>
+          <label>實付金額</label>
+          <input id="payTendered" type="number" value="100" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="secondary" onclick="quoteFee()">試算費用</button>
+        <button onclick="payTicket()">執行結帳</button>
+        <button class="secondary" onclick="exitVehicle()">出口離場</button>
+      </div>
+      <div class="result-box" id="payResult">
+        <div class="result-empty">尚未操作</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. 遺失票券與黑名單 (ExceptionService)</h2>
+      <label>遺失票券車牌</label>
+      <input id="lostPlate" placeholder="ABC-1234" />
+      <div class="row">
+        <div>
+          <label>支付方式</label>
+          <select id="lostMethod">
+            <option value="CASH">現金</option>
+            <option value="ELECTRONIC">電子支付</option>
+          </select>
+        </div>
+        <div>
+          <label>實付金額</label>
+          <input id="lostTendered" type="number" value="600" />
+        </div>
+      </div>
+      <button class="danger" onclick="settleLost()">遺失票券補登結算</button>
+      <hr style="border-color: var(--border); margin: 12px 0;" />
+      <div class="row">
+        <input id="blPlate" placeholder="黑名單車牌" />
+        <input id="blAmount" type="number" placeholder="金額" value="300" />
+      </div>
+      <div class="row">
+        <button class="secondary" onclick="addBlacklist()">加入黑名單</button>
+        <button onclick="settleBlacklist()">清償欠費</button>
+      </div>
+      <div class="result-box" id="exceptionResult">
+        <div class="result-empty">尚未操作</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. 票券即時清單</h2>
+      <table class="data-table">
+        <thead>
+          <tr><th>票號</th><th>車牌</th><th>車種</th><th>車位</th><th>狀態</th><th>已繳</th></tr>
+        </thead>
+        <tbody id="ticketTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>6. 營收與使用率報表 (ReportService)</h2>
+      <div class="row">
+        <div>
+          <label>起始日期</label>
+          <input id="repStart" type="date" />
+        </div>
+        <div>
+          <label>結束日期</label>
+          <input id="repEnd" type="date" />
+        </div>
+      </div>
+      <button onclick="loadReport()">查詢營收報表</button>
+      <div class="result-box" id="reportResult">
+        <div class="result-empty">載入中...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatCurrency(val) {
+      const num = Number(val || 0);
+      return "NT$ " + num.toLocaleString("zh-TW");
+    }
+
+    function statusBadge(status) {
+      const map = {
+        PARKED: ["停車中 (PARKED)", "badge-info"],
+        PAID: ["已繳費 (PAID)", "badge-success"],
+        EXITED: ["已離場 (EXITED)", "badge-success"],
+        OVERSTAY: ["緩衝超時 (OVERSTAY)", "badge-warning"],
+        LOST: ["遺失補登 (LOST)", "badge-danger"],
+        MONTHLY_MEMBER: ["月租會員", "badge-success"],
+        DISABLED: ["身障半價", "badge-info"],
+        EARLY_BIRD: ["早鳥優惠", "badge-info"],
+        RECEIPT_DEDUCTION: ["消費折抵", "badge-info"],
+        NONE: ["無優惠", "badge-warning"]
+      };
+      const [label, cls] = map[status] || [status, "badge-info"];
+      return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
+    }
+
+    function rawDetailsHtml(data) {
+      return `
+        <details class="raw-json">
+          <summary>檢視原始 JSON</summary>
+          <pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>
+        </details>
+      `;
+    }
+
+    function renderRows(rows) {
+      return `<table class="kv-table">${rows
+        .map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${v}</td></tr>`)
+        .join("")}</table>`;
+    }
+
+    function renderError(targetId, message, rawData) {
+      const el = document.getElementById(targetId);
+      el.classList.add("result-error");
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">操作失敗</span>
+          <span class="badge badge-danger">ERROR</span>
+        </div>
+        <div style="font-size:0.86rem;color:#fca5a5;">${escapeHtml(message)}</div>
+        ${rawData ? rawDetailsHtml(rawData) : ""}
+      `;
+    }
+
+    function renderEntryTicket(t) {
+      const el = document.getElementById("entryResult");
+      el.classList.remove("result-error");
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">入場票券已核發</span>
+          ${statusBadge(t.status)}
+        </div>
+        ${renderRows([
+          ["票券編號", escapeHtml(t.ticketId)],
+          ["車牌號碼", escapeHtml(t.licensePlate)],
+          ["車種", escapeHtml(t.vehicleType)],
+          ["分配車位", escapeHtml(t.spotId)],
+          ["入場時間", escapeHtml(t.entryTime)]
+        ])}
+        ${rawDetailsHtml(t)}
+      `;
+    }
+
+    function renderQuote(q) {
+      const el = document.getElementById("payResult");
+      el.classList.remove("result-error");
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">費用試算明細</span>
+          ${statusBadge(q.appliedDiscount)}
+        </div>
+        ${renderRows([
+          ["票券編號", escapeHtml(q.ticketId)],
+          ["原始停車費", formatCurrency(q.parkingFee)],
+          ["充電／超時費", formatCurrency(q.chargingFee)],
+          ["消費折抵時數", `${Number(q.receiptHours || 0)} 小時`],
+          ["應付總額", `<span class="highlight-amount">${formatCurrency(q.payableAmount)}</span>`]
+        ])}
+        ${rawDetailsHtml(q)}
+      `;
+    }
+
+    function renderPayment(r) {
+      const el = document.getElementById("payResult");
+      el.classList.remove("result-error");
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">結帳完成</span>
+          ${statusBadge("PAID")}
+        </div>
+        ${renderRows([
+          ["交易編號", escapeHtml(r.paymentId)],
+          ["票券編號", escapeHtml(r.ticketId)],
+          ["支付方式", escapeHtml(r.paymentMethod)],
+          ["應付金額", formatCurrency(r.amountDue)],
+          ["實付金額", formatCurrency(r.amountPaid)],
+          ["找零金額", `<span class="highlight-amount">${formatCurrency(r.changeAmount)}</span>`]
+        ])}
+        ${rawDetailsHtml(r)}
+      `;
+    }
+
+    function renderExit(t) {
+      const el = document.getElementById("payResult");
+      el.classList.remove("result-error");
+      const title = t.status === "OVERSTAY" ? "緩衝期超時，請補繳差額" : "離場放行完成";
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">${title}</span>
+          ${statusBadge(t.status)}
+        </div>
+        ${renderRows([
+          ["票券編號", escapeHtml(t.ticketId)],
+          ["車牌號碼", escapeHtml(t.licensePlate)],
+          ["車位編號", escapeHtml(t.spotId)],
+          ["累計已繳", formatCurrency(t.paidAmount)]
+        ])}
+        ${rawDetailsHtml(t)}
+      `;
+    }
+
+    function renderLostSettlement(r) {
+      const el = document.getElementById("exceptionResult");
+      el.classList.remove("result-error");
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">遺失票券結清放行</span>
+          ${statusBadge("EXITED")}
+        </div>
+        ${renderRows([
+          ["交易編號", escapeHtml(r.paymentId)],
+          ["票券編號", escapeHtml(r.ticketId)],
+          ["遺失罰金", formatCurrency(r.penaltyAmount)],
+          ["應付總額", `<span class="highlight-amount">${formatCurrency(r.amountDue)}</span>`],
+          ["實付金額", formatCurrency(r.amountPaid)],
+          ["找零金額", formatCurrency(r.changeAmount)]
+        ])}
+        ${rawDetailsHtml(r)}
+      `;
+    }
+
+    function renderBlacklistAction(title, badgeText, badgeClass, rows, rawData) {
+      const el = document.getElementById("exceptionResult");
+      el.classList.remove("result-error");
+      el.innerHTML = `
+        <div class="result-header">
+          <span class="result-title">${escapeHtml(title)}</span>
+          <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+        </div>
+        ${renderRows(rows)}
+        ${rawDetailsHtml(rawData)}
+      `;
+    }
+
+    function renderReport(rep) {
+      const el = document.getElementById("reportResult");
+      el.classList.remove("result-error");
+      const v = rep.byVehicleType || {};
+      const m = rep.byPaymentMethod || {};
+      const o = rep.occupancyByType || {};
+
+      el.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">區間總營收</div>
+            <div class="kpi-value">${formatCurrency(rep.totalRevenue)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">總交易筆數</div>
+            <div class="kpi-value">${Number(rep.totalTransactions || 0).toLocaleString("zh-TW")} 筆</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">整體車位使用率</div>
+            <div class="kpi-value">${Number(rep.overallOccupancy || 0).toFixed(1)}%</div>
+          </div>
+        </div>
+        <div class="sub-grid">
+          <div class="sub-panel">
+            <div class="sub-panel-title">依車種營收</div>
+            ${renderRows([
+              ["一般汽車", formatCurrency(v.CAR)],
+              ["電動車", formatCurrency(v.ELECTRIC_CAR)],
+              ["機車", formatCurrency(v.MOTORCYCLE)]
+            ])}
+          </div>
+          <div class="sub-panel">
+            <div class="sub-panel-title">依支付方式營收</div>
+            ${renderRows([
+              ["現金", formatCurrency(m.CASH)],
+              ["電子支付", formatCurrency(m.ELECTRONIC)]
+            ])}
+          </div>
+        </div>
+        <div class="sub-panel" style="margin-top:10px;">
+          <div class="sub-panel-title">各區即時車位使用率</div>
+          ${renderRows([
+            ["一般汽車區 (REGULAR)", `${Number(o.REGULAR || 0).toFixed(1)}%`],
+            ["電動車充電區 (EV_CHARGING)", `${Number(o.EV_CHARGING || 0).toFixed(1)}%`],
+            ["機車區 (MOTORCYCLE)", `${Number(o.MOTORCYCLE || 0).toFixed(1)}%`],
+            ["身障優先區 (ACCESSIBLE)", `${Number(o.ACCESSIBLE || 0).toFixed(1)}%`]
+          ])}
+        </div>
+        ${rawDetailsHtml(rep)}
+      `;
+    }
+
+    async function postForm(url, data) {
+      const body = new URLSearchParams(data);
+      const res = await fetch(url, { method: "POST", body });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "操作失敗");
+      return json;
+    }
+
+    async function refreshAll() {
+      const spotRes = await fetch("/api/spots").then(r => r.json());
+      document.getElementById("overallOccupancy").textContent = spotRes.overallOccupancy + "%";
+      const grid = document.getElementById("spotGrid");
+      grid.innerHTML = "";
+      spotRes.spots.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "spot " + s.status;
+        div.textContent = s.spotId + "\n(" + s.status + ")";
+        div.onclick = async () => {
+          if (s.status === "OCCUPIED") return alert("佔用中車位不可切換維護");
+          try {
+            await postForm("/api/spots/maintenance", {
+              spotId: s.spotId,
+              maintenance: s.status !== "MAINTENANCE"
+            });
+            refreshAll();
+          } catch (e) { alert(e.message); }
+        };
+        grid.appendChild(div);
+      });
+
+      const ticketRes = await fetch("/api/tickets").then(r => r.json());
+      const tbody = document.getElementById("ticketTableBody");
+      tbody.innerHTML = "";
+      ticketRes.tickets.forEach(t => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${escapeHtml(t.ticketId)}</td><td>${escapeHtml(t.licensePlate)}</td><td>${escapeHtml(t.vehicleType)}</td><td>${escapeHtml(t.spotId)}</td><td>${statusBadge(t.status)}</td><td>${formatCurrency(t.paidAmount)}</td>`;
+        tr.style.cursor = "pointer";
+        tr.onclick = () => {
+          document.getElementById("payTicketId").value = t.ticketId;
+          document.getElementById("lostPlate").value = t.licensePlate;
+        };
+        tbody.appendChild(tr);
+      });
+
+      loadReport();
+    }
+
+    async function enterVehicle() {
+      try {
+        const res = await postForm("/api/entry", {
+          licensePlate: document.getElementById("entryPlate").value,
+          vehicleType: document.getElementById("entryType").value,
+          accessibleSpot: document.getElementById("entryAccessible").value,
+          entryTime: document.getElementById("entryTime").value
+        });
+        renderEntryTicket(res);
+        document.getElementById("payTicketId").value = res.ticketId;
+        refreshAll();
+      } catch (e) {
+        renderError("entryResult", e.message);
+      }
+    }
+
+    async function quoteFee() {
+      try {
+        const res = await postForm("/api/billing/quote", {
+          ticketId: document.getElementById("payTicketId").value,
+          exitTime: document.getElementById("payTime").value,
+          chargingKwh: document.getElementById("payKwh").value,
+          chargingOvertimeMinutes: document.getElementById("payOvertime").value,
+          disabledDiscount: document.getElementById("payDisabled").value,
+          receiptAmount: document.getElementById("payReceipt").value
+        });
+        renderQuote(res);
+      } catch (e) {
+        renderError("payResult", e.message);
+      }
+    }
+
+    async function payTicket() {
+      try {
+        const res = await postForm("/api/payment", {
+          ticketId: document.getElementById("payTicketId").value,
+          paymentMethod: document.getElementById("payMethod").value,
+          amountTendered: document.getElementById("payTendered").value,
+          paymentTime: document.getElementById("payTime").value,
+          chargingKwh: document.getElementById("payKwh").value,
+          chargingOvertimeMinutes: document.getElementById("payOvertime").value,
+          disabledDiscount: document.getElementById("payDisabled").value,
+          receiptAmount: document.getElementById("payReceipt").value
+        });
+        renderPayment(res);
+        refreshAll();
+      } catch (e) {
+        renderError("payResult", e.message);
+      }
+    }
+
+    async function exitVehicle() {
+      try {
+        const res = await postForm("/api/exit", {
+          ticketId: document.getElementById("payTicketId").value,
+          exitTime: document.getElementById("payTime").value
+        });
+        renderExit(res);
+        refreshAll();
+      } catch (e) {
+        renderError("payResult", e.message);
+      }
+    }
+
+    async function settleLost() {
+      try {
+        const res = await postForm("/api/lost", {
+          licensePlate: document.getElementById("lostPlate").value,
+          paymentMethod: document.getElementById("lostMethod").value,
+          amountTendered: document.getElementById("lostTendered").value,
+          settlementTime: document.getElementById("payTime").value
+        });
+        renderLostSettlement(res);
+        refreshAll();
+      } catch (e) {
+        renderError("exceptionResult", e.message);
+      }
+    }
+
+    async function addBlacklist() {
+      const plate = document.getElementById("blPlate").value;
+      const amount = document.getElementById("blAmount").value;
+      try {
+        const res = await postForm("/api/blacklist/add", {
+          licensePlate: plate,
+          unpaidAmount: amount
+        });
+        renderBlacklistAction(
+          "已加入黑名單",
+          "BLACKLISTED",
+          "badge-warning",
+          [
+            ["車牌號碼", escapeHtml(plate.trim().toUpperCase())],
+            ["登錄欠費", formatCurrency(amount)]
+          ],
+          res
+        );
+      } catch (e) {
+        renderError("exceptionResult", e.message);
+      }
+    }
+
+    async function settleBlacklist() {
+      const plate = document.getElementById("blPlate").value;
+      const amount = document.getElementById("blAmount").value;
+      try {
+        const res = await postForm("/api/blacklist/settle", {
+          licensePlate: plate,
+          paymentAmount: amount
+        });
+        renderBlacklistAction(
+          "欠費清償作業完成",
+          "SETTLED",
+          "badge-success",
+          [
+            ["車牌號碼", escapeHtml(plate.trim().toUpperCase())],
+            ["繳納金額", formatCurrency(amount)],
+            ["找零金額", formatCurrency(res.change)]
+          ],
+          res
+        );
+      } catch (e) {
+        renderError("exceptionResult", e.message);
+      }
+    }
+
+    async function loadReport() {
+      try {
+        const start = document.getElementById("repStart").value;
+        const end = document.getElementById("repEnd").value;
+        const qs = new URLSearchParams({ startDate: start, endDate: end });
+        const res = await fetch("/api/reports?" + qs).then(async r => {
+          const json = await r.json();
+          if (!r.ok) throw new Error(json.error || "查詢失敗");
+          return json;
+        });
+        renderReport(res);
+      } catch (e) {
+        renderError("reportResult", e.message);
+      }
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
