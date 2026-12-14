@@ -18,11 +18,11 @@
 ## 4. 繳費、離場緩衝與異常處理模組
 
 - [x] 4.1 實作 `PaymentService`（現金找零、不足額拒絕、電子支付失敗處理、15 分鐘離場緩衝與 `OVERSTAY` 補繳狀態轉換），並撰寫完整狀態轉換 JUnit 單元測試通過
-- [ ] 4.2 實作 `ExceptionService`（遺失票券補登罰金結算、無效時間區間防呆、黑名單管理），並撰寫 JUnit 單元測試驗證各異常路徑通過
+- [x] 4.2 實作 `ExceptionService`（遺失票券補登罰金結算、無效時間區間防呆、黑名單管理），並撰寫 JUnit 單元測試驗證各異常路徑通過
 
 ## 5. 營收報表與 HTML Web 互動介面
 
-- [ ] 5.1 實作 `ReportService`（依日期區間、車種、支付方式統計營收與車位使用率計算含除以零防護），並撰寫 JUnit 單元測試驗證報表統計正確通過
+- [x] 5.1 實作 `ReportService`（依日期區間、車種、支付方式統計營收與車位使用率計算含除以零防護），並撰寫 JUnit 單元測試驗證報表統計正確通過
 - [ ] 5.2 實作 `com.parking.web.ParkingWebServer`（JDK `HttpServer`）與前端 `index.html` 串接 7 個核心服務，並更新 `pom.xml` JaCoCo 排除 `com/parking/web/**`；啟動本機伺服器於瀏覽器驗證入場、計費、優惠、繳費、遺失補登與報表查詢流程運作正常
 
 ## 6. 品質度量、測試設計報告與 Bug & Fix 驗證

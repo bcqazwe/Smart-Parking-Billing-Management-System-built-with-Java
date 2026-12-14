@@ -43,6 +43,13 @@ public class PaymentRepository {
         return new ArrayList<>(records.values());
     }
 
+    public boolean remove(String paymentId) {
+        if (paymentId == null) {
+            return false;
+        }
+        return records.remove(paymentId) != null;
+    }
+
     public void clear() {
         records.clear();
     }
